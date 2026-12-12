@@ -158,6 +158,15 @@ run "firewall_scopes_to_key_only_host" {
   }
 }
 
+run "rate_limit_counts_per_ip_and_colo" {
+  command = plan
+
+  assert {
+    condition     = cloudflare_ruleset.rate_limit.rules[0].ratelimit.characteristics == ["ip.src", "cf.colo.id"]
+    error_message = "The rate limit must count per client IP and Cloudflare data centre."
+  }
+}
+
 run "access_application_exists_only_for_service_auth" {
   command = plan
 

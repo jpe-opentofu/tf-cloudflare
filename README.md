@@ -41,6 +41,7 @@ token name. Its tunnel ingress requires and validates the Access JWT at the orig
 
 The firewall uses three custom rules when at least one key-only route exists, within the five-rule plan limit. Expressions use
 no regular-expression operators. One zone rate-limit rule matches only the configured path prefix and uses a ten-second period.
+The rate-limit counter is counted per client IP and Cloudflare data centre; some data centres in one location may share counters.
 
 ## Kill switch
 

@@ -50,7 +50,7 @@ resource "cloudflare_ruleset" "rate_limit" {
     expression  = "starts_with(http.request.uri.path, ${jsonencode(var.rate_limit_path_prefix)})"
 
     ratelimit = {
-      characteristics     = ["ip.src"]
+      characteristics     = ["ip.src", "cf.colo.id"]
       period              = 10
       requests_per_period = var.rate_limit_requests_per_10s
       mitigation_timeout  = 10
