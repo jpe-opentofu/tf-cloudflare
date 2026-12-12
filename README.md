@@ -15,8 +15,9 @@ All required values are supplied by the workspace. No input contains an environm
 | access_team_name | Zero Trust team name used by tunnel origin validation |
 | tunnels | Tunnel names and Vault KV v2 token write paths |
 | secret_mount | Vault KV v2 mount |
-| routes | Hostname, tunnel, origin service, route kind, and optional path |
-| api_allowed_paths | Exact paths allowed for key-only routes |
+| routes | Hostname, tunnel, origin service, required route kind, and route path |
+| api_allowed_paths | Non-empty set of exact paths allowed for key-only routes |
+| service_token_duration | Lifetime of Cloudflare service tokens |
 | rate_limit_path_prefix | Path prefix matched by the rate limit |
 | rate_limit_requests_per_10s | Requests allowed per ten-second period |
 | kill_switch_enabled | Enables the key-only host block rule |
@@ -31,11 +32,19 @@ returned by Cloudflare.
 
 ## The two route kinds
 
+A route sets `access` to `none` or `service_auth`; the input has no default. Key-only routes omit `path_regex`, while
+service-auth routes provide it.
+
 A key-only route has no Access application. The published HTTP application's own API key authenticates requests. The zone
-firewall limits paths to api_allowed_paths and requires a Bearer authorization header.
+firewall and tunnel ingress both enforce `api_allowed_paths`; tunnel ingress uses an anchored exact-match regex. Paths
+start with `/` and contain only letters, digits, slashes, underscores, and hyphens. The firewall lowercases `http.host`
+before host matching and requires a Bearer authorization header.
 
 A service-auth route creates an Access application, a Service Auth policy, and one service token for each configured device
 token name. Its tunnel ingress requires and validates the Access JWT at the origin.
+
+Service tokens expire after `service_token_duration` (default `8760h`). Rotate a token by incrementing the provider's
+`client_secret_version` attribute; the previous secret remains valid until `previous_client_secret_expires_at`.
 
 ## Free-plan constraints
 

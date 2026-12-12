@@ -33,7 +33,7 @@ variable "routes" {
     tunnel               = string
     origin_service       = string
     path_regex           = optional(string)
-    access               = optional(string, "none")
+    access               = string
     service_tokens       = optional(set(string), [])
     origin_no_tls_verify = optional(bool, false)
   }))
@@ -60,6 +60,15 @@ variable "routes" {
   validation {
     condition = alltrue([
       for route in values(var.routes) :
+      (route.access == "none" && route.path_regex == null) ||
+      (route.access == "service_auth" && route.path_regex != null)
+    ])
+    error_message = "Key-only routes have no path_regex, and service-auth routes have a path_regex."
+  }
+
+  validation {
+    condition = alltrue([
+      for route in values(var.routes) :
       length(route.subdomain) > 0 &&
       length(route.subdomain) <= 63 &&
       can(regex("^[A-Za-z0-9-]+$", route.subdomain)) &&
@@ -74,6 +83,19 @@ variable "api_allowed_paths" {
   description = "Exact paths allowed on key-only routes."
   type        = set(string)
   default     = ["/v1/chat/completions", "/v1/responses", "/v1/completions", "/v1/embeddings", "/v1/models"]
+
+  validation {
+    condition = length(var.api_allowed_paths) > 0 && alltrue([
+      for path in var.api_allowed_paths : can(regex("^/[A-Za-z0-9/_-]+$", path))
+    ])
+    error_message = "API allowed paths are non-empty, start with a slash, and contain only letters, digits, slashes, underscores, and hyphens."
+  }
+}
+
+variable "service_token_duration" {
+  description = "How long Cloudflare service tokens remain valid."
+  type        = string
+  default     = "8760h"
 }
 
 variable "rate_limit_path_prefix" {

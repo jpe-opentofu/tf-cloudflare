@@ -18,6 +18,7 @@ resource "cloudflare_zero_trust_access_service_token" "this" {
 
   account_id = var.account_id
   name       = each.value.token_name
+  duration   = var.service_token_duration
 }
 
 resource "cloudflare_zero_trust_access_policy" "this" {

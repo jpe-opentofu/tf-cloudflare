@@ -55,12 +55,14 @@ variables {
       subdomain      = "public"
       tunnel         = "first"
       origin_service = "http://origin.example.com"
+      access         = "none"
     }
     protected = {
       subdomain      = "protected"
       tunnel         = "second"
       origin_service = "http://origin.example.com"
       access         = "service_auth"
+      path_regex     = "^/private$"
       service_tokens = ["example-device"]
     }
   }
@@ -76,6 +78,7 @@ run "service_auth_requires_tokens" {
         tunnel         = "second"
         origin_service = "http://origin.example.com"
         access         = "service_auth"
+        path_regex     = "^/private$"
       }
     }
   }
@@ -92,6 +95,7 @@ run "route_requires_known_tunnel" {
         subdomain      = "public"
         tunnel         = "missing"
         origin_service = "http://origin.example.com"
+        access         = "none"
       }
     }
   }
@@ -108,6 +112,7 @@ run "subdomain_must_be_single_label" {
         subdomain      = "bad.example"
         tunnel         = "first"
         origin_service = "http://origin.example.com"
+        access         = "none"
       }
     }
   }
@@ -127,15 +132,23 @@ run "ingress_configs_end_with_catch_all" {
     condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[length(cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress) - 1].service == "http_status:404"
     error_message = "The second tunnel config must end with the catch-all response."
   }
+}
+
+run "key_only_ingress_uses_exact_path_allowlist" {
+  command = plan
 
   assert {
-    condition     = try(cloudflare_zero_trust_tunnel_cloudflared_config.this["first"].config.ingress[0].origin_request.access, null) == null
-    error_message = "The key-only route must not configure Access origin validation."
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["first"].config.ingress[0].path == "^(/v1/chat/completions|/v1/completions|/v1/embeddings|/v1/models|/v1/responses)$"
+    error_message = "The key-only tunnel ingress must match the exact allowed paths."
   }
+}
+
+run "service_auth_ingress_validates_access_at_origin" {
+  command = plan
 
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[0].origin_request.access.required
-    error_message = "The service-auth route must require Access origin validation."
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[0].origin_request.access.required == true && cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[0].origin_request.access.team_name == var.access_team_name
+    error_message = "The service-auth tunnel ingress must require Access and use the configured team."
   }
 }
 
@@ -162,9 +175,78 @@ run "rate_limit_counts_per_ip_and_colo" {
   command = plan
 
   assert {
+    condition     = cloudflare_ruleset.rate_limit.rules[0].expression == "starts_with(http.request.uri.path, \"/v1/\")"
+    error_message = "The rate limit must match the configured path prefix."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.rate_limit.rules[0].ratelimit.period == 10 && cloudflare_ruleset.rate_limit.rules[0].ratelimit.mitigation_timeout == 10
+    error_message = "The rate limit must use a ten-second period and mitigation timeout."
+  }
+
+  assert {
     condition     = cloudflare_ruleset.rate_limit.rules[0].ratelimit.characteristics == tolist(["ip.src", "cf.colo.id"])
     error_message = "The rate limit must count per client IP and Cloudflare data centre."
   }
+}
+
+run "kill_switch_matches_only_lowercase_key_only_hosts" {
+  command = plan
+
+  variables {
+    kill_switch_enabled = true
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true && cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "lower(http.host) in {\"public.example.com\"}"
+    error_message = "The enabled kill switch must match only the lowercased key-only hostname."
+  }
+}
+
+run "key_only_route_rejects_path_regex" {
+  command = plan
+
+  variables {
+    routes = {
+      public = {
+        subdomain      = "public"
+        tunnel         = "first"
+        origin_service = "http://origin.example.com"
+        access         = "none"
+        path_regex     = "^/v1/.*$"
+      }
+    }
+  }
+
+  expect_failures = [var.routes]
+}
+
+run "service_auth_route_requires_path_regex" {
+  command = plan
+
+  variables {
+    routes = {
+      protected = {
+        subdomain      = "protected"
+        tunnel         = "second"
+        origin_service = "http://origin.example.com"
+        access         = "service_auth"
+        service_tokens = ["example-device"]
+      }
+    }
+  }
+
+  expect_failures = [var.routes]
+}
+
+run "api_allowed_paths_rejects_regex_metacharacters" {
+  command = plan
+
+  variables {
+    api_allowed_paths = ["/v1/.*"]
+  }
+
+  expect_failures = [var.api_allowed_paths]
 }
 
 run "access_application_exists_only_for_service_auth" {

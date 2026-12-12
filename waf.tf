@@ -1,6 +1,6 @@
 locals {
   key_only_hostnames = sort([
-    for route_key, route in var.routes : local.route_hostnames[route_key]
+    for route_key, route in var.routes : lower(local.route_hostnames[route_key])
     if route.access == "none"
   ])
   key_only_host_set = "{${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}"
@@ -20,19 +20,19 @@ resource "cloudflare_ruleset" "key_only_firewall" {
       action      = "block"
       description = "Key-only route kill switch"
       enabled     = var.kill_switch_enabled
-      expression  = "http.host in ${local.key_only_host_set}"
+      expression  = "lower(http.host) in ${local.key_only_host_set}"
     },
     {
       action      = "block"
       description = "Restrict key-only route paths"
       enabled     = true
-      expression  = "http.host in ${local.key_only_host_set} and not http.request.uri.path in ${local.allowed_path_set}"
+      expression  = "lower(http.host) in ${local.key_only_host_set} and not http.request.uri.path in ${local.allowed_path_set}"
     },
     {
       action      = "block"
       description = "Require a bearer authorization header"
       enabled     = true
-      expression  = "http.host in ${local.key_only_host_set} and (not has_key(http.request.headers, \"authorization\") or not all(starts_with(http.request.headers[\"authorization\"][*], \"Bearer \")))"
+      expression  = "lower(http.host) in ${local.key_only_host_set} and (not has_key(http.request.headers, \"authorization\") or not all(starts_with(http.request.headers[\"authorization\"][*], \"Bearer \")))"
     }
   ]
 }
