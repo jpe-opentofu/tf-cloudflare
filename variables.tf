@@ -1,0 +1,123 @@
+variable "account_id" {
+  description = "Cloudflare account identifier."
+  type        = string
+}
+
+variable "zone_id" {
+  description = "Cloudflare zone identifier."
+  type        = string
+}
+
+variable "access_team_name" {
+  description = "Cloudflare Zero Trust team name."
+  type        = string
+}
+
+variable "tunnels" {
+  description = "Remotely managed tunnels and their Vault KV v2 write paths."
+  type = map(object({
+    name        = string
+    secret_path = string
+  }))
+}
+
+variable "secret_mount" {
+  description = "Vault KV v2 mount used for tunnel connector tokens."
+  type        = string
+}
+
+variable "routes" {
+  description = "Published HTTP applications routed through a tunnel."
+  type = map(object({
+    subdomain            = string
+    tunnel               = string
+    origin_service       = string
+    path_regex           = optional(string)
+    access               = string
+    service_tokens       = optional(set(string), [])
+    origin_no_tls_verify = optional(bool, false)
+  }))
+
+  validation {
+    condition     = alltrue([for route in values(var.routes) : contains(keys(var.tunnels), route.tunnel)])
+    error_message = "Every route must reference a key in tunnels."
+  }
+
+  validation {
+    condition     = alltrue([for route in values(var.routes) : contains(["none", "service_auth"], route.access)])
+    error_message = "Route access must be none or service_auth."
+  }
+
+  validation {
+    condition = alltrue([
+      for route in values(var.routes) :
+      (route.access == "service_auth" && length(route.service_tokens) > 0) ||
+      (route.access == "none" && length(route.service_tokens) == 0)
+    ])
+    error_message = "service_auth routes require service_tokens, and none routes must not define service_tokens."
+  }
+
+  validation {
+    condition = alltrue([
+      for route in values(var.routes) :
+      (route.access == "none" && route.path_regex == null) ||
+      (route.access == "service_auth" && route.path_regex != null)
+    ])
+    error_message = "Key-only routes have no path_regex, and service-auth routes have a path_regex."
+  }
+
+  validation {
+    condition = alltrue([
+      for route in values(var.routes) :
+      length(route.subdomain) > 0 &&
+      length(route.subdomain) <= 63 &&
+      can(regex("^[A-Za-z0-9-]+$", route.subdomain)) &&
+      !startswith(route.subdomain, "-") &&
+      !endswith(route.subdomain, "-")
+    ])
+    error_message = "Each subdomain must be a single DNS label without dots or leading or trailing hyphens."
+  }
+}
+
+variable "api_allowed_paths" {
+  description = "Exact paths allowed on key-only routes."
+  type        = set(string)
+  default     = ["/v1/chat/completions", "/v1/responses", "/v1/completions", "/v1/embeddings", "/v1/models"]
+
+  validation {
+    condition = length(var.api_allowed_paths) > 0 && alltrue([
+      for path in var.api_allowed_paths : can(regex("^/[A-Za-z0-9/_-]+$", path))
+    ])
+    error_message = "API allowed paths are non-empty, start with a slash, and contain only letters, digits, slashes, underscores, and hyphens."
+  }
+}
+
+variable "service_token_duration" {
+  description = "How long Cloudflare service tokens remain valid."
+  type        = string
+  default     = "8760h"
+}
+
+variable "rate_limit_path_prefix" {
+  description = "Path prefix matched by the zone rate limit."
+  type        = string
+  default     = "/v1/"
+}
+
+variable "rate_limit_requests_per_10s" {
+  description = "Requests allowed by the rate limit during each ten-second period."
+  type        = number
+  default     = 50
+}
+
+variable "kill_switch_enabled" {
+  description = "Whether to block all key-only route traffic."
+  type        = bool
+  default     = false
+}
+
+variable "min_tls_version" {
+  description = "Minimum TLS version for the zone."
+  type        = string
+  default     = "1.2"
+}
