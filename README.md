@@ -48,9 +48,11 @@ Set kill_switch_enabled to true to enable the first key-only firewall rule, whic
 
 ## State sensitivity
 
-Tunnel connector tokens use Vault provider write-only data_json_wo field with readback disabled, so the token value is not stored
-in state. Increment data_json_wo_version when rotating connector tokens. Service token client credentials are returned only
-through the sensitive service_tokens output.
+Tunnel connector tokens are read through a data source and are therefore stored in state; treat state as a secret and
+restrict access to workspace state. The `data_json_wo` write-only argument prevents a second copy in the Vault secret
+resource, but does not remove the data-source result from state. Service-token client secrets are also stored in state
+by the provider and are returned only through the sensitive `service_tokens` output. Increment `data_json_wo_version`
+when rotating connector tokens.
 
 ## Running
 
