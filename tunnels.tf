@@ -50,7 +50,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
           },
           var.routes[route_key].access == "none" ? {
             path = "^(${join("|", sort(tolist(var.api_allowed_paths)))})$"
-          } : {
+            } : {
             path = var.routes[route_key].path_regex
           },
           var.routes[route_key].access == "service_auth" || var.routes[route_key].origin_no_tls_verify ? {
