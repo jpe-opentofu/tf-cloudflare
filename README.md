@@ -1,3 +1,59 @@
-# tf-cloudflare
+# Cloudflare ingress state
 
-OpenTofu state stack for Cloudflare.
+## Purpose
+
+This OpenTofu root manages one Cloudflare zone's published HTTP applications through Cloudflare Tunnels, DNS, Zero Trust Access, zone firewall rules, rate limiting, and TLS settings.
+
+## Inputs
+
+All required values are supplied by the workspace. No input contains an environment-specific default.
+
+| Input | Purpose |
+| --- | --- |
+| account_id, zone_id | Cloudflare account and zone identifiers |
+| access_team_name | Zero Trust team name used by tunnel origin validation |
+| tunnels | Tunnel names and Vault KV v2 token write paths |
+| secret_mount | Vault KV v2 mount |
+| routes | Hostname, tunnel, origin service, route kind, and optional path |
+| api_allowed_paths | Exact paths allowed for key-only routes |
+| rate_limit_path_prefix | Path prefix matched by the rate limit |
+| rate_limit_requests_per_10s | Requests allowed per ten-second period |
+| kill_switch_enabled | Enables the key-only host block rule |
+| min_tls_version | Zone minimum TLS version |
+
+## How routes map to resources
+
+Each tunnel key creates a remotely managed tunnel, retrieves its connector token, writes the token to the configured Vault KV v2 path, and creates a tunnel configuration. Routes are ordered by key inside each tunnel configuration, followed by a catch-all HTTP 404 rule. Each route creates a proxied CNAME to its tunnel. Hostnames use the route subdomain and zone name returned by Cloudflare.
+
+## The two route kinds
+
+A key-only route has no Access application. The published HTTP application's own API key authenticates requests. The zone firewall limits paths to api_allowed_paths and requires a Bearer authorization header.
+
+A service-auth route creates an Access application, a Service Auth policy, and one service token for each configured device token name. Its tunnel ingress requires and validates the Access JWT at the origin.
+
+## Free-plan constraints
+
+The firewall uses three custom rules when at least one key-only route exists, within the five-rule plan limit. Expressions use no regular-expression operators. One zone rate-limit rule matches only the configured path prefix and uses a ten-second period.
+
+## Kill switch
+
+Set kill_switch_enabled to true to enable the first key-only firewall rule, which blocks all requests to key-only route hostnames.
+
+## State sensitivity
+
+Tunnel connector tokens use Vault provider write-only data_json_wo field with readback disabled, so the token value is not stored in state. Increment data_json_wo_version when rotating connector tokens. Service token client credentials are returned only through the sensitive service_tokens output.
+
+## Running
+
+The workspace name is tf-cloudflare. Configure TF_CLOUD_ORGANIZATION, TF_CLOUD_HOSTNAME, CLOUDFLARE_API_TOKEN, VAULT_ADDR, and VAULT_TOKEN in the execution environment. Do not put credential values in configuration files.
+
+## Adopting existing objects
+
+Import IDs follow the provider resource documentation:
+
+- Tunnel and tunnel configuration: account_id/tunnel_id
+- DNS record: zone_id/record_id
+- Access application: accounts/<account_id>/<app_id>
+- Access policy: account_id/policy_id
+
+Removing a tunnel configuration resets remote configuration. Use removed { lifecycle { destroy = false } } when removing Terraform ownership without resetting it.
