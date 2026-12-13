@@ -12,7 +12,7 @@ resource "cloudflare_ruleset" "key_only_firewall" {
 
   zone_id = var.zone_id
   name    = "Key-only published application firewall"
-  kind    = "root"
+  kind    = "zone"
   phase   = "http_request_firewall_custom"
 
   rules = [
@@ -40,7 +40,7 @@ resource "cloudflare_ruleset" "key_only_firewall" {
 resource "cloudflare_ruleset" "rate_limit" {
   zone_id = var.zone_id
   name    = "Published application path rate limit"
-  kind    = "root"
+  kind    = "zone"
   phase   = "http_ratelimit"
 
   rules = [{

@@ -103,6 +103,31 @@ run "route_requires_known_tunnel" {
   expect_failures = [var.routes]
 }
 
+run "route_access_tiers_use_separate_tunnels" {
+  command = plan
+
+  variables {
+    routes = {
+      public = {
+        subdomain      = "public"
+        tunnel         = "first"
+        origin_service = "http://origin.example.com"
+        access         = "none"
+      }
+      protected = {
+        subdomain      = "protected"
+        tunnel         = "first"
+        origin_service = "http://origin.example.com"
+        access         = "service_auth"
+        path_regex     = "^/private$"
+        service_tokens = ["example-device"]
+      }
+    }
+  }
+
+  expect_failures = [var.routes]
+}
+
 run "subdomain_must_be_single_label" {
   command = plan
 
@@ -150,6 +175,11 @@ run "service_auth_ingress_validates_access_at_origin" {
     condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[0].origin_request.access.required == true && cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[0].origin_request.access.team_name == var.access_team_name
     error_message = "The service-auth tunnel ingress must require Access and use the configured team."
   }
+
+  assert {
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[0].origin_request.access.aud_tag == tolist([cloudflare_zero_trust_access_application.this["protected"].aud])
+    error_message = "The service-auth tunnel ingress must validate the Access application's audience tag."
+  }
 }
 
 run "firewall_scopes_to_key_only_host" {
@@ -169,10 +199,30 @@ run "firewall_scopes_to_key_only_host" {
     condition     = strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "public.example.com") && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "protected.example.com")
     error_message = "The path rule must match only the key-only hostname."
   }
+
+  assert {
+    condition     = strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "not http.request.uri.path in {") && strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "\"/v1/responses\"")
+    error_message = "The path rule must block paths outside the API allowlist."
+  }
+
+  assert {
+    condition     = strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "has_key(http.request.headers, \"authorization\")") && strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "\"Bearer \"")
+    error_message = "The header rule must require a Bearer authorization header."
+  }
+
+  assert {
+    condition     = cloudflare_ruleset.key_only_firewall[0].kind == "zone"
+    error_message = "The key-only firewall ruleset must use the zone kind."
+  }
 }
 
 run "rate_limit_counts_per_ip_and_colo" {
   command = plan
+
+  assert {
+    condition     = cloudflare_ruleset.rate_limit.kind == "zone"
+    error_message = "The rate-limit ruleset must use the zone kind."
+  }
 
   assert {
     condition     = cloudflare_ruleset.rate_limit.rules[0].expression == "starts_with(http.request.uri.path, \"/v1/\")"
