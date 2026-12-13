@@ -44,6 +44,14 @@ variable "routes" {
   }
 
   validation {
+    condition = length(setintersection(
+      toset([for route in values(var.routes) : route.tunnel if route.access == "none"]),
+      toset([for route in values(var.routes) : route.tunnel if route.access == "service_auth"])
+    )) == 0
+    error_message = "Key-only and service-auth routes must use separate tunnels."
+  }
+
+  validation {
     condition     = alltrue([for route in values(var.routes) : contains(["none", "service_auth"], route.access)])
     error_message = "Route access must be none or service_auth."
   }
