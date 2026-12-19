@@ -1,0 +1,24 @@
+name: CI Gate
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  gate:
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1
+    with:
+      profile: tofu
+      tofu_test: true
+      tofu_security_scan: true
+      workflow_lint: true
