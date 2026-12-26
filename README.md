@@ -20,7 +20,8 @@ All required values are supplied by the workspace. No input contains an environm
 | service_token_duration | Lifetime of Cloudflare service tokens |
 | rate_limit_path_prefix | Path prefix matched by the rate limit |
 | rate_limit_requests_per_10s | Requests allowed per ten-second period |
-| kill_switch_enabled | Enables the key-only host block rule |
+| kill_switch_enabled | Blocks key-only route traffic; closed by default. Set to false to open the routes. |
+| kill_switch_exempt_ips | Test source IP addresses or CIDR ranges that pass the kill switch; other rules still apply |
 | min_tls_version | Zone minimum TLS version |
 
 ## How routes map to resources
@@ -54,7 +55,9 @@ The rate-limit counter is counted per client IP and Cloudflare data centre; some
 
 ## Kill switch
 
-Set kill_switch_enabled to true to enable the first key-only firewall rule, which blocks all requests to key-only route hostnames.
+Key-only routes are closed by default: the first firewall rule blocks every request to their hostnames. Addresses in
+`kill_switch_exempt_ips` (for example `192.0.2.10` or `198.51.100.0/24`) pass that rule and still meet all others. Set
+`kill_switch_enabled` to `false` to open the routes.
 
 ## State sensitivity
 

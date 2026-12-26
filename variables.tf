@@ -119,9 +119,24 @@ variable "rate_limit_requests_per_10s" {
 }
 
 variable "kill_switch_enabled" {
-  description = "Whether to block all key-only route traffic."
+  description = "Whether to block all key-only route traffic. Default is closed."
   type        = bool
-  default     = false
+  default     = true
+  nullable    = false
+}
+
+variable "kill_switch_exempt_ips" {
+  description = "Source IP addresses or CIDR ranges that pass the kill switch. All other rules still apply to them."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for cidr in [for ip in var.kill_switch_exempt_ips : strcontains(ip, "/") ? ip : "${ip}/${strcontains(ip, ":") ? 128 : 32}"] :
+      try(cidrsubnet(cidr, 0, 0) == cidr && tonumber(split("/", cidr)[1]) >= (strcontains(cidr, ":") ? 56 : 24), false)
+    ])
+    error_message = "Exempt entries must be IP addresses or CIDR ranges in canonical form, no wider than /24 (IPv4) or /56 (IPv6)."
+  }
 }
 
 variable "min_tls_version" {

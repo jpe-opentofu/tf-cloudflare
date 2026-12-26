@@ -14,10 +14,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "this" {
 }
 
 data "cloudflare_zero_trust_tunnel_cloudflared_token" "this" {
-  for_each = cloudflare_zero_trust_tunnel_cloudflared.this
+  for_each = var.tunnels
 
   account_id = var.account_id
-  tunnel_id  = each.value.id
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.this[each.key].id
 }
 
 resource "vault_kv_secret_v2" "tunnel_token" {
@@ -83,4 +83,6 @@ resource "cloudflare_dns_record" "route" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.this[each.value.tunnel].id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
+
+  depends_on = [cloudflare_ruleset.key_only_firewall]
 }
