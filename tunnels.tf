@@ -83,4 +83,6 @@ resource "cloudflare_dns_record" "route" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.this[each.value.tunnel].id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
+
+  depends_on = [cloudflare_ruleset.key_only_firewall]
 }

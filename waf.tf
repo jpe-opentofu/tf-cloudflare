@@ -5,6 +5,8 @@ locals {
   ])
   key_only_host_set = "{${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}"
   allowed_path_set  = "{${join(" ", [for path in sort(tolist(var.api_allowed_paths)) : jsonencode(path)])}}"
+  kill_switch_exempt_clause = length(var.kill_switch_exempt_ips) == 0 ? "" : " and not ip.src in {${join(" ", sort(tolist(var.kill_switch_exempt_ips)))}}"
+  kill_switch_expression    = "lower(http.host) in ${local.key_only_host_set}${local.kill_switch_exempt_clause}"
 }
 
 resource "cloudflare_ruleset" "key_only_firewall" {
@@ -20,7 +22,7 @@ resource "cloudflare_ruleset" "key_only_firewall" {
       action      = "block"
       description = "Key-only route kill switch"
       enabled     = var.kill_switch_enabled
-      expression  = "lower(http.host) in ${local.key_only_host_set}"
+      expression  = local.kill_switch_expression
     },
     {
       action      = "block"
