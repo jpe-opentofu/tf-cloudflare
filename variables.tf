@@ -130,7 +130,7 @@ variable "kill_switch_exempt_ips" {
   default     = []
 
   validation {
-    condition = alltrue([
+    condition     = alltrue([
       for ip in var.kill_switch_exempt_ips :
       can(cidrhost(strcontains(ip, "/") ? ip : (strcontains(ip, ":") ? "${ip}/128" : "${ip}/32"), 0)) && !endswith(ip, "/0")
     ])

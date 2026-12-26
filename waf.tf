@@ -1,10 +1,10 @@
 locals {
-  key_only_hostnames = sort([
+  key_only_hostnames        = sort([
     for route_key, route in var.routes : lower(local.route_hostnames[route_key])
     if route.access == "none"
   ])
-  key_only_host_set = "{${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}"
-  allowed_path_set  = "{${join(" ", [for path in sort(tolist(var.api_allowed_paths)) : jsonencode(path)])}}"
+  key_only_host_set         = "{${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}"
+  allowed_path_set          = "{${join(" ", [for path in sort(tolist(var.api_allowed_paths)) : jsonencode(path)])}}"
   kill_switch_exempt_clause = length(var.kill_switch_exempt_ips) == 0 ? "" : " and not ip.src in {${join(" ", sort(tolist(var.kill_switch_exempt_ips)))}}"
   kill_switch_expression    = "lower(http.host) in ${local.key_only_host_set}${local.kill_switch_exempt_clause}"
 }

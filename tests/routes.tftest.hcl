@@ -255,9 +255,7 @@ run "kill_switch_matches_only_lowercase_key_only_hosts" {
 
 run "kill_switch_exempts_addresses_and_keeps_other_rules_unchanged" {
   command = plan
-  variables {
-    kill_switch_exempt_ips = ["192.0.2.10", "198.51.100.0/24"]
-  }
+  variables { kill_switch_exempt_ips = ["192.0.2.10", "198.51.100.0/24"] }
   assert {
     condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "lower(http.host) in {\"public.example.com\"} and not ip.src in {192.0.2.10 198.51.100.0/24}" && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "ip.src") && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "ip.src")
     error_message = "Only the kill-switch expression must include the sorted IP exemptions."
@@ -266,9 +264,7 @@ run "kill_switch_exempts_addresses_and_keeps_other_rules_unchanged" {
 
 run "kill_switch_rejects_whole_address_family_exemption" {
   command = plan
-  variables {
-    kill_switch_exempt_ips = ["0.0.0.0/0"]
-  }
+  variables { kill_switch_exempt_ips = ["0.0.0.0/0"] }
   expect_failures = [var.kill_switch_exempt_ips]
 }
 

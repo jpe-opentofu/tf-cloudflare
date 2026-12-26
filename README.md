@@ -55,7 +55,8 @@ The rate-limit counter is counted per client IP and Cloudflare data centre; some
 
 ## Kill switch
 
-Key-only routes are closed by default. Set `kill_switch_exempt_ips` to test addresses such as `192.0.2.10` or `198.51.100.0/24` to let them pass the first firewall rule; the other rules still apply. Set `kill_switch_enabled` to `false` to open the routes.
+Key-only routes are closed by default. Set `kill_switch_exempt_ips` for test addresses `192.0.2.10` and
+`198.51.100.0/24`. Set `kill_switch_enabled` to `false` to open routes.
 
 ## State sensitivity
 
