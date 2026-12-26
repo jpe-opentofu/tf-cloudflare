@@ -3,10 +3,14 @@ locals {
     for route_key, route in var.routes : lower(local.route_hostnames[route_key])
     if route.access == "none"
   ])
-  key_only_host_set         = "{${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}"
+  # http.host is the client's Host header, which may carry a port. The tunnel
+  # ignores that port, so the rules match the name with and without one.
+  key_only_host_match = "(lower(http.host) in {${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}${join("", [
+    for hostname in local.key_only_hostnames : " or starts_with(lower(http.host), ${jsonencode("${hostname}:")})"
+  ])})"
   allowed_path_set          = "{${join(" ", [for path in sort(tolist(var.api_allowed_paths)) : jsonencode(path)])}}"
   kill_switch_exempt_clause = length(var.kill_switch_exempt_ips) == 0 ? "" : " and not ip.src in {${join(" ", sort(tolist(var.kill_switch_exempt_ips)))}}"
-  kill_switch_expression    = "lower(http.host) in ${local.key_only_host_set}${local.kill_switch_exempt_clause}"
+  kill_switch_expression    = "${local.key_only_host_match}${local.kill_switch_exempt_clause}"
 }
 
 resource "cloudflare_ruleset" "key_only_firewall" {
@@ -28,13 +32,13 @@ resource "cloudflare_ruleset" "key_only_firewall" {
       action      = "block"
       description = "Restrict key-only route paths"
       enabled     = true
-      expression  = "lower(http.host) in ${local.key_only_host_set} and not http.request.uri.path in ${local.allowed_path_set}"
+      expression  = "${local.key_only_host_match} and not http.request.uri.path in ${local.allowed_path_set}"
     },
     {
       action      = "block"
       description = "Require a bearer authorization header"
       enabled     = true
-      expression  = "lower(http.host) in ${local.key_only_host_set} and (not has_key(http.request.headers, \"authorization\") or not all(starts_with(http.request.headers[\"authorization\"][*], \"Bearer \")))"
+      expression  = "${local.key_only_host_match} and (not has_key(http.request.headers, \"authorization\") or not all(starts_with(http.request.headers[\"authorization\"][*], \"Bearer \")))"
     }
   ]
 }

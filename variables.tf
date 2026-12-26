@@ -122,6 +122,7 @@ variable "kill_switch_enabled" {
   description = "Whether to block all key-only route traffic. Default is closed."
   type        = bool
   default     = true
+  nullable    = false
 }
 
 variable "kill_switch_exempt_ips" {
@@ -131,11 +132,10 @@ variable "kill_switch_exempt_ips" {
 
   validation {
     condition = alltrue([
-      for ip in var.kill_switch_exempt_ips :
-      can(cidrhost(strcontains(ip, "/") ? ip : (strcontains(ip, ":") ? "${ip}/128" : "${ip}/32"), 0)) &&
-      try(tonumber(split("/", "${ip}/128")[1]) >= (strcontains(ip, ":") ? 56 : 24), false)
+      for cidr in [for ip in var.kill_switch_exempt_ips : strcontains(ip, "/") ? ip : "${ip}/${strcontains(ip, ":") ? 128 : 32}"] :
+      try(cidrsubnet(cidr, 0, 0) == cidr && tonumber(split("/", cidr)[1]) >= (strcontains(cidr, ":") ? 56 : 24), false)
     ])
-    error_message = "Exempt entries must be valid IP addresses or CIDR ranges no wider than /24 (IPv4) or /56 (IPv6)."
+    error_message = "Exempt entries must be IP addresses or CIDR ranges in canonical form, no wider than /24 (IPv4) or /56 (IPv6)."
   }
 }
 

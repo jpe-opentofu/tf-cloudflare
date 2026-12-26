@@ -248,18 +248,41 @@ run "kill_switch_matches_only_lowercase_key_only_hosts" {
   }
 
   assert {
-    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true && cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "lower(http.host) in {\"public.example.com\"}"
+    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true && cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(lower(http.host) in {\"public.example.com\"} or starts_with(lower(http.host), \"public.example.com:\"))"
     error_message = "The enabled kill switch must match only the lowercased key-only hostname."
   }
 }
 
 run "kill_switch_exempts_addresses_and_keeps_other_rules_unchanged" {
   command = plan
-  variables { kill_switch_exempt_ips = ["192.0.2.10", "198.51.100.0/24"] }
+  variables { kill_switch_exempt_ips = ["192.0.2.10", "198.51.100.0/24", "2001:db8::1"] }
   assert {
-    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "lower(http.host) in {\"public.example.com\"} and not ip.src in {192.0.2.10 198.51.100.0/24}" && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "ip.src") && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "ip.src")
+    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(lower(http.host) in {\"public.example.com\"} or starts_with(lower(http.host), \"public.example.com:\")) and not ip.src in {192.0.2.10 198.51.100.0/24 2001:db8::1}" && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "ip.src") && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "ip.src")
     error_message = "Only the kill-switch expression must include the sorted IP exemptions."
   }
+}
+
+run "every_key_only_rule_matches_the_host_with_a_port" {
+  command = plan
+  assert {
+    condition     = alltrue([for rule in cloudflare_ruleset.key_only_firewall[0].rules : startswith(rule.expression, "(lower(http.host) in {\"public.example.com\"} or starts_with(lower(http.host), \"public.example.com:\"))")])
+    error_message = "A port in the Host header must not bypass a key-only rule."
+  }
+}
+
+run "kill_switch_stays_on_for_null" {
+  command = plan
+  variables { kill_switch_enabled = null }
+  assert {
+    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true
+    error_message = "A null value must keep the kill switch on."
+  }
+}
+
+run "kill_switch_rejects_non_canonical_exemption" {
+  command = plan
+  variables { kill_switch_exempt_ips = ["198.51.100.42/24"] }
+  expect_failures = [var.kill_switch_exempt_ips]
 }
 
 run "kill_switch_rejects_wide_ipv4_exemption" {
