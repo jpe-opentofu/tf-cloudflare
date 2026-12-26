@@ -3,10 +3,10 @@ locals {
     for route_key, route in var.routes : lower(local.route_hostnames[route_key])
     if route.access == "none"
   ])
-  # http.host is the client's Host header, which may carry a port. The tunnel
-  # ignores that port, so the rules match the name with and without one.
-  key_only_host_match = "(lower(http.host) in {${join(" ", [for hostname in local.key_only_hostnames : jsonencode(hostname)])}}${join("", [
-    for hostname in local.key_only_hostnames : " or starts_with(lower(http.host), ${jsonencode("${hostname}:")})"
+  # http.host is the client's Host header, which may add a trailing dot or a
+  # port to the name. The full name as prefix covers these and no other route.
+  key_only_host_match = "(${join(" or ", [
+    for hostname in local.key_only_hostnames : "starts_with(lower(http.host), ${jsonencode(hostname)})"
   ])})"
   allowed_path_set          = "{${join(" ", [for path in sort(tolist(var.api_allowed_paths)) : jsonencode(path)])}}"
   kill_switch_exempt_clause = length(var.kill_switch_exempt_ips) == 0 ? "" : " and not ip.src in {${join(" ", sort(tolist(var.kill_switch_exempt_ips)))}}"

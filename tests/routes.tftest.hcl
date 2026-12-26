@@ -248,7 +248,7 @@ run "kill_switch_matches_only_lowercase_key_only_hosts" {
   }
 
   assert {
-    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true && cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(lower(http.host) in {\"public.example.com\"} or starts_with(lower(http.host), \"public.example.com:\"))"
+    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true && cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(starts_with(lower(http.host), \"public.example.com\"))"
     error_message = "The enabled kill switch must match only the lowercased key-only hostname."
   }
 }
@@ -257,16 +257,21 @@ run "kill_switch_exempts_addresses_and_keeps_other_rules_unchanged" {
   command = plan
   variables { kill_switch_exempt_ips = ["192.0.2.10", "198.51.100.0/24", "2001:db8::1"] }
   assert {
-    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(lower(http.host) in {\"public.example.com\"} or starts_with(lower(http.host), \"public.example.com:\")) and not ip.src in {192.0.2.10 198.51.100.0/24 2001:db8::1}" && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "ip.src") && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "ip.src")
+    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(starts_with(lower(http.host), \"public.example.com\")) and not ip.src in {192.0.2.10 198.51.100.0/24 2001:db8::1}" && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[1].expression, "ip.src") && !strcontains(cloudflare_ruleset.key_only_firewall[0].rules[2].expression, "ip.src")
     error_message = "Only the kill-switch expression must include the sorted IP exemptions."
   }
 }
 
-run "every_key_only_rule_matches_the_host_with_a_port" {
+run "every_key_only_rule_matches_all_spellings_of_the_host" {
   command = plan
   assert {
-    condition     = alltrue([for rule in cloudflare_ruleset.key_only_firewall[0].rules : startswith(rule.expression, "(lower(http.host) in {\"public.example.com\"} or starts_with(lower(http.host), \"public.example.com:\"))")])
-    error_message = "A port in the Host header must not bypass a key-only rule."
+    condition = alltrue(flatten([
+      for rule in cloudflare_ruleset.key_only_firewall[0].rules : [
+        for host in ["public.example.com:8443", "public.example.com.", "public.example.com.:443", "PUBLIC.EXAMPLE.COM"] :
+        startswith(lower(host), regex("^\\(starts_with\\(lower\\(http\\.host\\), \"([^\"]+)\"\\)\\)", rule.expression)[0])
+      ]
+    ]))
+    error_message = "A port, a trailing dot or capital letters in the Host header must not bypass a key-only rule."
   }
 }
 
