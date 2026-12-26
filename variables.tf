@@ -130,11 +130,12 @@ variable "kill_switch_exempt_ips" {
   default     = []
 
   validation {
-    condition     = alltrue([
+    condition = alltrue([
       for ip in var.kill_switch_exempt_ips :
-      can(cidrhost(strcontains(ip, "/") ? ip : (strcontains(ip, ":") ? "${ip}/128" : "${ip}/32"), 0)) && !endswith(ip, "/0")
+      can(cidrhost(strcontains(ip, "/") ? ip : (strcontains(ip, ":") ? "${ip}/128" : "${ip}/32"), 0)) &&
+      try(tonumber(split("/", "${ip}/128")[1]) >= (strcontains(ip, ":") ? 56 : 24), false)
     ])
-    error_message = "Exempt entries must be valid IP addresses or CIDR ranges, and never a whole address family."
+    error_message = "Exempt entries must be valid IP addresses or CIDR ranges no wider than /24 (IPv4) or /56 (IPv6)."
   }
 }
 

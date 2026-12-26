@@ -262,9 +262,15 @@ run "kill_switch_exempts_addresses_and_keeps_other_rules_unchanged" {
   }
 }
 
-run "kill_switch_rejects_whole_address_family_exemption" {
+run "kill_switch_rejects_wide_ipv4_exemption" {
   command = plan
-  variables { kill_switch_exempt_ips = ["0.0.0.0/0"] }
+  variables { kill_switch_exempt_ips = ["0.0.0.0/1"] }
+  expect_failures = [var.kill_switch_exempt_ips]
+}
+
+run "kill_switch_rejects_wide_ipv6_exemption" {
+  command = plan
+  variables { kill_switch_exempt_ips = ["2001:db8::/32"] }
   expect_failures = [var.kill_switch_exempt_ips]
 }
 

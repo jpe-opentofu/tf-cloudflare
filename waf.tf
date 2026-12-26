@@ -1,5 +1,5 @@
 locals {
-  key_only_hostnames        = sort([
+  key_only_hostnames = sort([
     for route_key, route in var.routes : lower(local.route_hostnames[route_key])
     if route.access == "none"
   ])
