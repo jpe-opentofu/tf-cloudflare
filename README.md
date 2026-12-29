@@ -12,7 +12,7 @@ All required values are supplied by the workspace. No input contains an environm
 | Input | Purpose |
 | --- | --- |
 | zone_name | Domain name of the zone; its zone and account identifiers are looked up |
-| access_team_name | Zero Trust team name used by tunnel origin validation |
+| access_team_name | Zero Trust team name used by tunnel origin validation; required once a route uses service_auth |
 | tunnels | Tunnel names and Vault KV v2 token write paths |
 | secret_mount | Vault KV v2 mount |
 | api_token_secret_path | Vault KV v2 path that holds the Cloudflare API token |
