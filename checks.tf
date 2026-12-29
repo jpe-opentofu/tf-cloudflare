@@ -1,5 +1,8 @@
 # Objects outside this root that can change how a published route behaves. A failed
 # check is a warning in every plan and apply and stops neither.
+#
+# The zone also lists Cloudflare's own managed rulesets. They act only through a
+# ruleset of kind "zone", so the check looks at that kind.
 check "no_unmanaged_rulesets" {
   data "cloudflare_rulesets" "zone" {
     zone_id = data.cloudflare_zone.this.id

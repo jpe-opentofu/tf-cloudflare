@@ -7,6 +7,52 @@ mock_provider "cloudflare" {
     }
   }
 
+  # What an applied zone lists: every run fails if a check reports one of these.
+  mock_data "cloudflare_rulesets" {
+    defaults = {
+      rulesets = [
+        {
+          id           = "00000000000000000000000000000052"
+          name         = "Published application path rate limit"
+          kind         = "zone"
+          phase        = "http_ratelimit"
+          description  = null
+          last_updated = null
+          version      = null
+        },
+        {
+          id           = "00000000000000000000000000000053"
+          name         = "Cloudflare Managed Ruleset"
+          kind         = "managed"
+          phase        = "http_request_firewall_managed"
+          description  = null
+          last_updated = null
+          version      = null
+        },
+      ]
+    }
+  }
+
+  mock_data "cloudflare_zero_trust_tunnel_cloudflareds" {
+    defaults = {
+      result = [{
+        id                = "00000000000000000000000000000072"
+        name              = "example-tunnel-first"
+        account_tag       = null
+        config_src        = null
+        connections       = []
+        conns_active_at   = null
+        conns_inactive_at = null
+        created_at        = null
+        deleted_at        = null
+        metadata          = null
+        remote_config     = null
+        status            = null
+        tun_type          = null
+      }]
+    }
+  }
+
   mock_resource "cloudflare_zero_trust_tunnel_cloudflared" {
     defaults = {
       id = "00000000000000000000000000000011"
