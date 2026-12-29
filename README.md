@@ -15,6 +15,7 @@ All required values are supplied by the workspace. No input contains an environm
 | access_team_name | Zero Trust team name used by tunnel origin validation |
 | tunnels | Tunnel names and Vault KV v2 token write paths |
 | secret_mount | Vault KV v2 mount |
+| api_token_secret_path | Vault KV v2 path that holds the Cloudflare API token |
 | routes | Hostname, tunnel, origin service, required route kind, and route path |
 | api_allowed_paths | Non-empty set of exact paths allowed for key-only routes |
 | service_token_duration | Lifetime of Cloudflare service tokens |
@@ -60,6 +61,8 @@ Key-only routes are closed by default: the first firewall rule blocks every requ
 `kill_switch_enabled` to `false` to open the routes.
 
 ## State sensitivity
+
+The Cloudflare provider login is read from Vault at run time as an ephemeral value and is not stored in state.
 
 Tunnel connector tokens are read through a data source and are therefore stored in state; treat state as a secret and
 restrict access to workspace state. The `data_json_wo` write-only argument prevents a second copy in the Vault secret

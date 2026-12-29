@@ -36,10 +36,11 @@ mock_provider "cloudflare" {
 mock_provider "vault" {}
 
 variables {
-  account_id       = "00000000000000000000000000000001"
-  zone_id          = "00000000000000000000000000000002"
-  access_team_name = "example-team"
-  secret_mount     = "secret"
+  account_id            = "00000000000000000000000000000001"
+  zone_id               = "00000000000000000000000000000002"
+  access_team_name      = "example-team"
+  secret_mount          = "secret"
+  api_token_secret_path = "example/api"
   tunnels = {
     first = {
       name        = "example-tunnel-first"
@@ -66,6 +67,16 @@ variables {
       service_tokens = ["example-device"]
     }
   }
+}
+
+run "api_token_secret_path_rejects_empty" {
+  command = plan
+
+  variables {
+    api_token_secret_path = ""
+  }
+
+  expect_failures = [var.api_token_secret_path]
 }
 
 run "service_auth_requires_tokens" {

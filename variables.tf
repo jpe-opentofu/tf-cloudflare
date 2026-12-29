@@ -26,6 +26,16 @@ variable "secret_mount" {
   type        = string
 }
 
+variable "api_token_secret_path" {
+  description = "Vault KV v2 path of the record that holds CLOUDFLARE_API_TOKEN."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.api_token_secret_path)) > 0
+    error_message = "The Cloudflare API token secret path must not be empty or blank."
+  }
+}
+
 variable "routes" {
   description = "Published HTTP applications routed through a tunnel."
   type = map(object({
