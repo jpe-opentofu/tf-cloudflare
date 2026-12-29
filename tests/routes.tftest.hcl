@@ -198,6 +198,32 @@ run "service_auth_requires_tokens" {
   expect_failures = [var.routes]
 }
 
+run "service_auth_requires_team_name" {
+  command = plan
+
+  variables {
+    access_team_name = null
+  }
+
+  expect_failures = [var.access_team_name]
+}
+
+run "key_only_routes_need_no_team_name" {
+  command = plan
+
+  variables {
+    access_team_name = null
+    routes = {
+      public = {
+        subdomain      = "public"
+        tunnel         = "first"
+        origin_service = "http://origin.example.com"
+        access         = "none"
+      }
+    }
+  }
+}
+
 run "route_requires_known_tunnel" {
   command = plan
 

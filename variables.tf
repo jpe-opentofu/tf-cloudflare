@@ -9,8 +9,17 @@ variable "zone_name" {
 }
 
 variable "access_team_name" {
-  description = "Cloudflare Zero Trust team name."
+  description = "Cloudflare Zero Trust team name. Required as soon as a route uses service_auth."
   type        = string
+  default     = null
+
+  validation {
+    condition = (
+      try(length(trimspace(var.access_team_name)) > 0, false) ||
+      alltrue([for route in values(var.routes) : route.access != "service_auth"])
+    )
+    error_message = "A service_auth route requires access_team_name."
+  }
 }
 
 variable "tunnels" {
