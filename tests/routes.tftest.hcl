@@ -1,7 +1,55 @@
 mock_provider "cloudflare" {
   mock_data "cloudflare_zone" {
     defaults = {
-      name = "example.com"
+      id      = "00000000000000000000000000000002"
+      name    = "example.com"
+      account = { id = "00000000000000000000000000000001", name = "example" }
+    }
+  }
+
+  # What an applied zone lists: every run fails if a check reports one of these.
+  mock_data "cloudflare_rulesets" {
+    defaults = {
+      rulesets = [
+        {
+          id           = "00000000000000000000000000000052"
+          name         = "Published application path rate limit"
+          kind         = "zone"
+          phase        = "http_ratelimit"
+          description  = null
+          last_updated = null
+          version      = null
+        },
+        {
+          id           = "00000000000000000000000000000053"
+          name         = "Cloudflare Managed Ruleset"
+          kind         = "managed"
+          phase        = "http_request_firewall_managed"
+          description  = null
+          last_updated = null
+          version      = null
+        },
+      ]
+    }
+  }
+
+  mock_data "cloudflare_zero_trust_tunnel_cloudflareds" {
+    defaults = {
+      result = [{
+        id                = "00000000000000000000000000000072"
+        name              = "example-tunnel-first"
+        account_tag       = null
+        config_src        = null
+        connections       = []
+        conns_active_at   = null
+        conns_inactive_at = null
+        created_at        = null
+        deleted_at        = null
+        metadata          = null
+        remote_config     = null
+        status            = null
+        tun_type          = null
+      }]
     }
   }
 
@@ -36,8 +84,7 @@ mock_provider "cloudflare" {
 mock_provider "vault" {}
 
 variables {
-  account_id            = "00000000000000000000000000000001"
-  zone_id               = "00000000000000000000000000000002"
+  zone_name             = "example.com"
   access_team_name      = "example-team"
   secret_mount          = "secret"
   api_token_secret_path = "example/api"
@@ -77,6 +124,60 @@ run "api_token_secret_path_rejects_empty" {
   }
 
   expect_failures = [var.api_token_secret_path]
+}
+
+run "unmanaged_zone_objects_are_reported" {
+  command = plan
+
+  override_data {
+    target = data.cloudflare_rulesets.zone
+    values = {
+      rulesets = [{
+        id           = "00000000000000000000000000000051"
+        name         = "Other"
+        kind         = "zone"
+        phase        = "http_request_origin"
+        description  = null
+        last_updated = null
+        version      = null
+      }]
+    }
+  }
+  override_data {
+    target = data.cloudflare_workers_routes.zone
+    values = { result = [{ id = "00000000000000000000000000000061", pattern = "example.com/*", script = null }] }
+  }
+  override_data {
+    target = data.cloudflare_zero_trust_tunnel_cloudflareds.account
+    values = {
+      result = [{
+        id                = "00000000000000000000000000000071"
+        name              = "other-tunnel"
+        account_tag       = null
+        config_src        = null
+        connections       = []
+        conns_active_at   = null
+        conns_inactive_at = null
+        created_at        = null
+        deleted_at        = null
+        metadata          = null
+        remote_config     = null
+        status            = null
+        tun_type          = null
+      }]
+    }
+  }
+  override_data {
+    target = data.cloudflare_bot_management.zone
+    values = { fight_mode = true }
+  }
+
+  expect_failures = [
+    check.no_unmanaged_rulesets,
+    check.no_workers_routes,
+    check.no_unmanaged_tunnels,
+    check.bot_fight_mode_off,
+  ]
 }
 
 run "service_auth_requires_tokens" {

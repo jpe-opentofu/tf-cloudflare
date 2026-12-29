@@ -11,7 +11,7 @@ All required values are supplied by the workspace. No input contains an environm
 
 | Input | Purpose |
 | --- | --- |
-| account_id, zone_id | Cloudflare account and zone identifiers |
+| zone_name | Domain name of the zone; its zone and account identifiers are looked up |
 | access_team_name | Zero Trust team name used by tunnel origin validation |
 | tunnels | Tunnel names and Vault KV v2 token write paths |
 | secret_mount | Vault KV v2 mount |
@@ -60,6 +60,12 @@ Key-only routes are closed by default: the first firewall rule blocks every requ
 `kill_switch_exempt_ips` (for example `192.0.2.10` or `198.51.100.0/24`) pass that rule and still meet all others. Set
 `kill_switch_enabled` to `false` to open the routes.
 
+## Checks in every plan
+
+`checks.tf` warns about objects that this root does not manage and that can change how a route behaves: zone rulesets,
+Workers routes, tunnels in the account, and Bot Fight Mode. A warning stops neither a plan nor an apply. A login without
+the matching read permission also shows as a warning.
+
 ## State sensitivity
 
 The Cloudflare provider login is read from Vault at run time as an ephemeral value and is not stored in state.
@@ -70,10 +76,14 @@ resource, but does not remove the data-source result from state. Service-token c
 by the provider and are returned only through the sensitive `service_tokens` output. Increment `data_json_wo_version`
 when rotating connector tokens.
 
-## Running
+## Installation
 
-The workspace name is tf-cloudflare. Configure TF_CLOUD_ORGANIZATION, TF_CLOUD_HOSTNAME, CLOUDFLARE_API_TOKEN,
-VAULT_ADDR, and VAULT_TOKEN in the execution environment. Do not put credential values in configuration files.
+The workspace name is tf-cloudflare. Configure TF_CLOUD_ORGANIZATION, TF_CLOUD_HOSTNAME, VAULT_ADDR, and VAULT_TOKEN in
+the execution environment. Do not put credential values in configuration files.
+
+## Usage
+
+Plans and applies run in the workspace. `tofu init -backend=false` and `tofu test` run locally without any login.
 
 ## Adopting existing objects
 
