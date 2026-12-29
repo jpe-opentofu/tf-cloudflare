@@ -1,7 +1,9 @@
 mock_provider "cloudflare" {
   mock_data "cloudflare_zone" {
     defaults = {
-      name = "example.com"
+      id      = "00000000000000000000000000000002"
+      name    = "example.com"
+      account = { id = "00000000000000000000000000000001", name = "example" }
     }
   }
 
@@ -36,8 +38,7 @@ mock_provider "cloudflare" {
 mock_provider "vault" {}
 
 variables {
-  account_id            = "00000000000000000000000000000001"
-  zone_id               = "00000000000000000000000000000002"
+  zone_name             = "example.com"
   access_team_name      = "example-team"
   secret_mount          = "secret"
   api_token_secret_path = "example/api"

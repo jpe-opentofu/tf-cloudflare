@@ -16,7 +16,7 @@ locals {
 resource "cloudflare_ruleset" "key_only_firewall" {
   count = length(local.key_only_hostnames) > 0 ? 1 : 0
 
-  zone_id = var.zone_id
+  zone_id = data.cloudflare_zone.this.id
   name    = "Key-only published application firewall"
   kind    = "zone"
   phase   = "http_request_firewall_custom"
@@ -44,7 +44,7 @@ resource "cloudflare_ruleset" "key_only_firewall" {
 }
 
 resource "cloudflare_ruleset" "rate_limit" {
-  zone_id = var.zone_id
+  zone_id = data.cloudflare_zone.this.id
   name    = "Published application path rate limit"
   kind    = "zone"
   phase   = "http_ratelimit"
@@ -65,13 +65,13 @@ resource "cloudflare_ruleset" "rate_limit" {
 }
 
 resource "cloudflare_zone_setting" "min_tls_version" {
-  zone_id    = var.zone_id
+  zone_id    = data.cloudflare_zone.this.id
   setting_id = "min_tls_version"
   value      = var.min_tls_version
 }
 
 resource "cloudflare_zone_setting" "tls_1_3" {
-  zone_id    = var.zone_id
+  zone_id    = data.cloudflare_zone.this.id
   setting_id = "tls_1_3"
   value      = "on"
 }

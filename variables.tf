@@ -1,11 +1,11 @@
-variable "account_id" {
-  description = "Cloudflare account identifier."
+variable "zone_name" {
+  description = "Domain name of the Cloudflare zone; its zone and account identifiers are looked up."
   type        = string
-}
 
-variable "zone_id" {
-  description = "Cloudflare zone identifier."
-  type        = string
+  validation {
+    condition     = can(regex("^([a-z0-9-]+\\.)+[a-z]+$", var.zone_name))
+    error_message = "The zone name must be a lowercase domain name such as example.com."
+  }
 }
 
 variable "access_team_name" {

@@ -16,7 +16,7 @@ locals {
 resource "cloudflare_zero_trust_access_service_token" "this" {
   for_each = local.service_token_pairs
 
-  account_id = var.account_id
+  account_id = data.cloudflare_zone.this.account.id
   name       = each.value.token_name
   duration   = var.service_token_duration
 }
@@ -27,7 +27,7 @@ resource "cloudflare_zero_trust_access_policy" "this" {
     if route.access == "service_auth"
   }
 
-  account_id = var.account_id
+  account_id = data.cloudflare_zone.this.account.id
   name       = "${each.key}-service-auth"
   decision   = "non_identity"
 
@@ -47,7 +47,7 @@ resource "cloudflare_zero_trust_access_application" "this" {
     if route.access == "service_auth"
   }
 
-  account_id = var.account_id
+  account_id = data.cloudflare_zone.this.account.id
   name       = "${each.key}-service-auth"
   domain     = local.route_hostnames[each.key]
   type       = "self_hosted"
