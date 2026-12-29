@@ -80,6 +80,60 @@ run "api_token_secret_path_rejects_empty" {
   expect_failures = [var.api_token_secret_path]
 }
 
+run "unmanaged_zone_objects_are_reported" {
+  command = plan
+
+  override_data {
+    target = data.cloudflare_rulesets.zone
+    values = {
+      rulesets = [{
+        id           = "00000000000000000000000000000051"
+        name         = "Other"
+        kind         = "zone"
+        phase        = "http_request_origin"
+        description  = null
+        last_updated = null
+        version      = null
+      }]
+    }
+  }
+  override_data {
+    target = data.cloudflare_workers_routes.zone
+    values = { result = [{ id = "00000000000000000000000000000061", pattern = "example.com/*", script = null }] }
+  }
+  override_data {
+    target = data.cloudflare_zero_trust_tunnel_cloudflareds.account
+    values = {
+      result = [{
+        id                = "00000000000000000000000000000071"
+        name              = "other-tunnel"
+        account_tag       = null
+        config_src        = null
+        connections       = []
+        conns_active_at   = null
+        conns_inactive_at = null
+        created_at        = null
+        deleted_at        = null
+        metadata          = null
+        remote_config     = null
+        status            = null
+        tun_type          = null
+      }]
+    }
+  }
+  override_data {
+    target = data.cloudflare_bot_management.zone
+    values = { fight_mode = true }
+  }
+
+  expect_failures = [
+    check.no_unmanaged_rulesets,
+    check.no_workers_routes,
+    check.no_unmanaged_tunnels,
+    check.bot_fight_mode_off,
+  ]
+}
+
 run "service_auth_requires_tokens" {
   command = plan
 

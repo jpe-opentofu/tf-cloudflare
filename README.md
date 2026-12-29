@@ -60,6 +60,12 @@ Key-only routes are closed by default: the first firewall rule blocks every requ
 `kill_switch_exempt_ips` (for example `192.0.2.10` or `198.51.100.0/24`) pass that rule and still meet all others. Set
 `kill_switch_enabled` to `false` to open the routes.
 
+## Checks in every plan
+
+`checks.tf` warns about objects that this root does not manage and that can change how a route behaves: zone rulesets,
+Workers routes, tunnels in the account, and Bot Fight Mode. A warning stops neither a plan nor an apply. A login without
+the matching read permission also shows as a warning.
+
 ## State sensitivity
 
 The Cloudflare provider login is read from Vault at run time as an ephemeral value and is not stored in state.
