@@ -1,5 +1,5 @@
 output "tunnel_ids" {
-  description = "Cloudflare tunnel identifiers keyed by tunnel name."
+  description = "Cloudflare tunnel identifiers by key in tunnels."
   value       = { for key, tunnel in cloudflare_zero_trust_tunnel_cloudflared.this : key => tunnel.id }
 }
 

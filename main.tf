@@ -1,11 +1,3 @@
-terraform {
-  cloud {
-    workspaces {
-      name = "tf-cloudflare"
-    }
-  }
-}
-
 provider "vault" {
   skip_child_token = true
 }

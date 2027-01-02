@@ -8,9 +8,8 @@ locals {
   key_only_host_match = "(${join(" or ", [
     for hostname in local.key_only_hostnames : "starts_with(lower(http.host), ${jsonencode(hostname)})"
   ])})"
-  allowed_path_set          = "{${join(" ", [for path in sort(tolist(var.api_allowed_paths)) : jsonencode(path)])}}"
-  kill_switch_exempt_clause = length(var.kill_switch_exempt_ips) == 0 ? "" : " and not ip.src in {${join(" ", sort(tolist(var.kill_switch_exempt_ips)))}}"
-  kill_switch_expression    = "${local.key_only_host_match}${local.kill_switch_exempt_clause}"
+  allowed_path_set          = "{${join(" ", [for path in var.api_allowed_paths : jsonencode(path)])}}"
+  kill_switch_exempt_clause = length(var.kill_switch_exempt_ips) == 0 ? "" : " and not ip.src in {${join(" ", var.kill_switch_exempt_ips)}}"
 }
 
 resource "cloudflare_ruleset" "key_only_firewall" {
@@ -26,7 +25,7 @@ resource "cloudflare_ruleset" "key_only_firewall" {
       action      = "block"
       description = "Key-only route kill switch"
       enabled     = var.kill_switch_enabled
-      expression  = local.kill_switch_expression
+      expression  = "${local.key_only_host_match}${local.kill_switch_exempt_clause}"
     },
     {
       action      = "block"
