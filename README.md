@@ -7,23 +7,7 @@ Zero Trust Access, zone firewall rules, rate limiting, and TLS settings.
 
 ## Inputs
 
-All required values are supplied by the workspace. No input contains an environment-specific default.
-
-| Input | Purpose |
-| --- | --- |
-| zone_name | Domain name of the zone; its zone and account identifiers are looked up |
-| access_team_name | Zero Trust team name used by tunnel origin validation; required once a route uses service_auth |
-| tunnels | Tunnel names and Vault KV v2 token write paths |
-| secret_mount | Vault KV v2 mount |
-| api_token_secret_path | Vault KV v2 path that holds the Cloudflare API token |
-| routes | Hostname, tunnel, origin service, required route kind, and route path |
-| api_allowed_paths | Non-empty set of exact paths allowed for key-only routes |
-| service_token_duration | Lifetime of Cloudflare service tokens |
-| rate_limit_path_prefix | Path prefix matched by the rate limit |
-| rate_limit_requests_per_10s | Requests allowed per ten-second period |
-| kill_switch_enabled | Blocks key-only route traffic; closed by default. Set to false to open the routes. |
-| kill_switch_exempt_ips | Test source IP addresses or CIDR ranges that pass the kill switch; other rules still apply |
-| min_tls_version | Zone minimum TLS version |
+The workspace supplies all required values; [variables.tf](variables.tf) describes each one. No input contains an environment-specific default.
 
 ## How routes map to resources
 
@@ -45,8 +29,9 @@ before host matching and requires a Bearer authorization header.
 A service-auth route creates an Access application, a Service Auth policy, and one service token for each configured device
 token name. Its tunnel ingress requires and validates the Access JWT at the origin.
 
-Service tokens expire after `service_token_duration` (default `8760h`). Rotate a token by incrementing the provider's
-`client_secret_version` attribute; the previous secret remains valid until `previous_client_secret_expires_at`.
+Service tokens expire after `service_token_duration` (default `8760h`). Rotating a token is a change of the code:
+set the provider's `client_secret_version` argument in `access.tf`, which has none today. The previous secret remains
+valid until `previous_client_secret_expires_at`.
 
 ## Free-plan constraints
 
@@ -73,8 +58,8 @@ The Cloudflare provider login is read from Vault at run time as an ephemeral val
 Tunnel connector tokens are read through a data source and are therefore stored in state; treat state as a secret and
 restrict access to workspace state. The `data_json_wo` write-only argument prevents a second copy in the Vault secret
 resource, but does not remove the data-source result from state. Service-token client secrets are also stored in state
-by the provider and are returned only through the sensitive `service_tokens` output. Increment `data_json_wo_version`
-when rotating connector tokens.
+by the provider and are returned only through the sensitive `service_tokens` output. `data_json_wo_version` is
+one number for all tunnels: increment it after a connector token was rotated, and every token is written again.
 
 ## Installation
 
@@ -94,5 +79,5 @@ Import IDs follow the provider resource documentation:
 - Access application: accounts/<account_id>/<app_id>
 - Access policy: account_id/policy_id
 
-Removing a tunnel configuration resets remote configuration. Use removed { lifecycle { destroy = false } } when removing
-Terraform ownership without resetting it.
+Removing a tunnel configuration resets the remote configuration. To give up ownership without a reset, use a
+[`removed` block](https://opentofu.org/docs/language/resources/syntax/#removing-resources) with `destroy = false`.

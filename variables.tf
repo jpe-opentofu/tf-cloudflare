@@ -16,7 +16,7 @@ variable "access_team_name" {
   validation {
     condition = (
       try(length(trimspace(var.access_team_name)) > 0, false) ||
-      alltrue([for route in values(var.routes) : route.access != "service_auth"])
+      alltrue([for route in var.routes : route.access != "service_auth"])
     )
     error_message = "A service_auth route requires access_team_name."
   }
@@ -31,7 +31,7 @@ variable "tunnels" {
 }
 
 variable "secret_mount" {
-  description = "Vault KV v2 mount used for tunnel connector tokens."
+  description = "Vault KV v2 mount of the tunnel connector tokens and of the provider login."
   type        = string
 }
 
@@ -58,26 +58,26 @@ variable "routes" {
   }))
 
   validation {
-    condition     = alltrue([for route in values(var.routes) : contains(keys(var.tunnels), route.tunnel)])
+    condition     = alltrue([for route in var.routes : contains(keys(var.tunnels), route.tunnel)])
     error_message = "Every route must reference a key in tunnels."
   }
 
   validation {
     condition = length(setintersection(
-      toset([for route in values(var.routes) : route.tunnel if route.access == "none"]),
-      toset([for route in values(var.routes) : route.tunnel if route.access == "service_auth"])
+      toset([for route in var.routes : route.tunnel if route.access == "none"]),
+      toset([for route in var.routes : route.tunnel if route.access == "service_auth"])
     )) == 0
     error_message = "Key-only and service-auth routes must use separate tunnels."
   }
 
   validation {
-    condition     = alltrue([for route in values(var.routes) : contains(["none", "service_auth"], route.access)])
+    condition     = alltrue([for route in var.routes : contains(["none", "service_auth"], route.access)])
     error_message = "Route access must be none or service_auth."
   }
 
   validation {
     condition = alltrue([
-      for route in values(var.routes) :
+      for route in var.routes :
       (route.access == "service_auth" && length(route.service_tokens) > 0) ||
       (route.access == "none" && length(route.service_tokens) == 0)
     ])
@@ -86,7 +86,7 @@ variable "routes" {
 
   validation {
     condition = alltrue([
-      for route in values(var.routes) :
+      for route in var.routes :
       (route.access == "none" && route.path_regex == null) ||
       (route.access == "service_auth" && route.path_regex != null)
     ])
@@ -95,7 +95,7 @@ variable "routes" {
 
   validation {
     condition = alltrue([
-      for route in values(var.routes) :
+      for route in var.routes :
       length(route.subdomain) > 0 &&
       length(route.subdomain) <= 63 &&
       can(regex("^[A-Za-z0-9-]+$", route.subdomain)) &&

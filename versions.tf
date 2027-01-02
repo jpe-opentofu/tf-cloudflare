@@ -1,6 +1,12 @@
 terraform {
   required_version = ">= 1.11"
 
+  cloud {
+    workspaces {
+      name = "tf-cloudflare"
+    }
+  }
+
   required_providers {
     cloudflare = {
       source  = "cloudflare/cloudflare"

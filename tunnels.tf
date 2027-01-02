@@ -40,34 +40,20 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
   config = {
     ingress = concat(
       [
-        for route_key in sort([
-          for key, route in var.routes : key
-          if route.tunnel == each.key
-          ]) : merge(
-          {
-            hostname = local.route_hostnames[route_key]
-            service  = var.routes[route_key].origin_service
-          },
-          var.routes[route_key].access == "none" ? {
-            path = "^(${join("|", sort(tolist(var.api_allowed_paths)))})$"
-            } : {
-            path = var.routes[route_key].path_regex
-          },
-          var.routes[route_key].access == "service_auth" || var.routes[route_key].origin_no_tls_verify ? {
-            origin_request = merge(
-              var.routes[route_key].access == "service_auth" ? {
-                access = {
-                  required  = true
-                  team_name = var.access_team_name
-                  aud_tag   = [cloudflare_zero_trust_access_application.this[route_key].aud]
-                }
-              } : {},
-              var.routes[route_key].origin_no_tls_verify ? {
-                no_tls_verify = true
-              } : {}
-            )
-          } : {}
-        )
+        for route_key, route in var.routes : {
+          hostname = local.route_hostnames[route_key]
+          service  = route.origin_service
+          path     = route.access == "none" ? "^(${join("|", var.api_allowed_paths)})$" : route.path_regex
+          origin_request = route.access == "service_auth" || route.origin_no_tls_verify ? {
+            access = route.access == "service_auth" ? {
+              required  = true
+              team_name = var.access_team_name
+              aud_tag   = [cloudflare_zero_trust_access_application.this[route_key].aud]
+            } : null
+            no_tls_verify = route.origin_no_tls_verify ? true : null
+          } : null
+        }
+        if route.tunnel == each.key
       ],
       [{ service = "http_status:404" }]
     )
@@ -75,7 +61,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
 }
 
 resource "cloudflare_dns_record" "route" {
-  for_each = var.routes
+  for_each   = var.routes
+  depends_on = [cloudflare_ruleset.key_only_firewall]
 
   zone_id = data.cloudflare_zone.this.id
   name    = local.route_hostnames[each.key]
@@ -83,6 +70,4 @@ resource "cloudflare_dns_record" "route" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.this[each.value.tunnel].id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
-
-  depends_on = [cloudflare_ruleset.key_only_firewall]
 }

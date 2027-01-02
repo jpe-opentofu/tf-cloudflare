@@ -59,14 +59,6 @@ mock_provider "cloudflare" {
     }
   }
 
-  mock_resource "cloudflare_zero_trust_access_service_token" {
-    defaults = {
-      id            = "00000000000000000000000000000021"
-      client_id     = "example-client-id"
-      client_secret = "example-client-secret"
-    }
-  }
-
   mock_resource "cloudflare_zero_trust_access_policy" {
     defaults = {
       id = "00000000000000000000000000000031"
@@ -287,12 +279,12 @@ run "ingress_configs_end_with_catch_all" {
   command = plan
 
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["first"].config.ingress[length(cloudflare_zero_trust_tunnel_cloudflared_config.this["first"].config.ingress) - 1].service == "http_status:404"
+    condition     = element(cloudflare_zero_trust_tunnel_cloudflared_config.this["first"].config.ingress, -1).service == "http_status:404"
     error_message = "The first tunnel config must end with the catch-all response."
   }
 
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress[length(cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress) - 1].service == "http_status:404"
+    condition     = element(cloudflare_zero_trust_tunnel_cloudflared_config.this["second"].config.ingress, -1).service == "http_status:404"
     error_message = "The second tunnel config must end with the catch-all response."
   }
 }
@@ -326,11 +318,6 @@ run "firewall_scopes_to_key_only_host" {
   assert {
     condition     = length(cloudflare_ruleset.key_only_firewall[0].rules) == 3
     error_message = "The key-only firewall must contain three rules."
-  }
-
-  assert {
-    condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true
-    error_message = "The kill switch must be enabled by default."
   }
 
   assert {
@@ -381,13 +368,9 @@ run "rate_limit_counts_per_ip_and_colo" {
 run "kill_switch_matches_only_lowercase_key_only_hosts" {
   command = plan
 
-  variables {
-    kill_switch_enabled = true
-  }
-
   assert {
     condition     = cloudflare_ruleset.key_only_firewall[0].rules[0].enabled == true && cloudflare_ruleset.key_only_firewall[0].rules[0].expression == "(starts_with(lower(http.host), \"public.example.com\"))"
-    error_message = "The enabled kill switch must match only the lowercased key-only hostname."
+    error_message = "The kill switch must be on by default and match only the lowercased key-only hostname."
   }
 }
 
